@@ -417,7 +417,7 @@ def load_active_dataset(uploaded_file):
         st.stop()
 
     df = load_default_dataset(str(DATA_PATH))
-    return df, "Default Dataset (christite_community_data.csv)", False
+    return df, "Default Dataset", False
 
 
 def metric_card(label, value, note):
