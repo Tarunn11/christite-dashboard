@@ -109,9 +109,8 @@ def inject_styles():
         div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) { background-color: #0f766e; box-shadow: 0 2px 10px rgba(20, 184, 166, 0.28); }
         div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) p { color: #ffffff; font-weight: 700; }
 
-        div[data-testid="stPopover"] > button { height: 46px; border-radius: 12px; border: 1px solid #334155; background-color: #111827; color: #f1f5f9; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
-        div[data-testid="stPopover"] > button:hover, div[data-testid="stDownloadButton"] > button:hover { border-color: #14b8a6; color: #2dd4bf; background-color: #0f292e; }
         div[data-testid="stDownloadButton"] > button { border-radius: 10px; border: 1px solid #334155; background-color: #111827; color: #f1f5f9; font-weight: 600; }
+        div[data-testid="stDownloadButton"] > button:hover { border-color: #14b8a6; color: #2dd4bf; background-color: #0f292e; }
 
         .context-strip { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.2rem 0.95rem 0.2rem; font-size: 0.83rem; color: #94a3b8; }
         .context-strip strong { color: #e2e8f0; }
@@ -164,24 +163,12 @@ def load_default_dataset(path_str):
     return df
 
 
-def load_active_dataset(uploaded_file):
-    if uploaded_file is not None:
-        try:
-            df, missing = prepare_dataframe(pd.read_csv(uploaded_file))
-            if missing:
-                st.error(f"Uploaded CSV is missing required columns: {', '.join(missing)}. Showing the default university dataset instead.")
-            elif df.empty:
-                st.error("Uploaded CSV has no valid rows after date parsing. Showing the default university dataset instead.")
-            else:
-                return df, f"Uploaded CSV ({uploaded_file.name})", True
-        except Exception as exc:
-            st.error(f"Could not read uploaded CSV ({exc}). Showing the default dataset instead.")
-
+def load_dataset():
     if not DATA_PATH.exists():
-        st.error(f"Default dataset not found at `{DATA_PATH}`.")
+        st.error(f"Dataset not found at `{DATA_PATH}`.")
         st.stop()
 
-    return load_default_dataset(str(DATA_PATH)), "Default Dataset", False
+    return load_default_dataset(str(DATA_PATH))
 
 
 def metric_card(label, value, note):
@@ -620,7 +607,7 @@ def render_faculty(f):
         )
 
 
-def render_academic(f, is_uploaded):
+def render_academic(f):
     students_df = f.sort_values("activity_date").drop_duplicates("student_id", keep="last").copy()
 
     c1, c2, c3, c4 = st.columns(4)
@@ -670,17 +657,15 @@ def render_academic(f, is_uploaded):
                 ax.annotate(row["subject"], (row["Activities"], row["Avg_Attendance"]), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=7.3, color="#cbd5e1")
             render_fig(fig)
 
-    note = (
-        "Student-level averages above deduplicate by <code>student_id</code> so highly active posters are not double-counted."
-        if is_uploaded
-        else "Student-level academic indicators are mapped per student ID and deduplicated across activity records."
+    st.markdown(
+        "<div class='footnote'>Student-level academic indicators are mapped per student ID and deduplicated across activity records.</div>",
+        unsafe_allow_html=True,
     )
-    st.markdown(f"<div class='footnote'>{note}</div>", unsafe_allow_html=True)
 
 
 def main():
     inject_styles()
-    df, source_label, is_uploaded = load_active_dataset(st.session_state.get("csv_uploader"))
+    df = load_dataset()
     filtered_df, start_d, end_d = render_sidebar_filters(df)
 
     st.markdown(
@@ -692,7 +677,6 @@ def main():
                 <p>Christite Smart University Community, Academic Collaboration &amp; Faculty Interaction Platform</p>
             </div>
             <div class="hero-pills">
-                <span class="hero-pill">{source_label}</span>
                 <span class="hero-pill">{len(filtered_df):,} / {len(df):,} records</span>
             </div>
         </div>
@@ -700,15 +684,7 @@ def main():
         unsafe_allow_html=True,
     )
 
-    nav_col, upload_col = st.columns([5.3, 1.3], vertical_alignment="center")
-    with nav_col:
-        page = st.radio("Navigation", NAV_PAGES, horizontal=True, label_visibility="collapsed", key="active_nav_tab")
-    with upload_col:
-        with st.popover("Upload CSV", width="stretch"):
-            st.markdown("**Load Custom Dataset**")
-            st.caption("Upload a CSV with the 23 Christite schema columns to update all KPIs and charts.")
-            st.file_uploader("Choose CSV file", type=["csv"], key="csv_uploader", label_visibility="collapsed")
-            st.download_button("Download Sample CSV Schema", data=df.head(50).to_csv(index=False).encode("utf-8"), file_name="christite_sample_schema.csv", mime="text/csv", width="stretch")
+    page = st.radio("Navigation", NAV_PAGES, horizontal=True, label_visibility="collapsed", key="active_nav_tab")
 
     st.markdown(
         f"<div class='context-strip'><span><strong>{page}</strong> — {PAGE_DESCRIPTIONS[page]}</span><span>Period: <strong>{start_d:%d %b %Y}</strong> to <strong>{end_d:%d %b %Y}</strong></span></div>",
@@ -727,7 +703,7 @@ def main():
         elif page == "Faculty Interaction":
             render_faculty(filtered_df)
         elif page == "Academic Insights":
-            render_academic(filtered_df, is_uploaded)
+            render_academic(filtered_df)
 
         st.markdown("---")
         exp_left, exp_right = st.columns([3.5, 1.2], vertical_alignment="center")
