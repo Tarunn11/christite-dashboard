@@ -1,10 +1,11 @@
-from pathlib import Path
 from datetime import timedelta
+from pathlib import Path
+
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 import numpy as np
 import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import streamlit as st
 
 
@@ -40,8 +41,18 @@ PAGE_DESCRIPTIONS = {
     "Academic Insights": "Student-level attendance, CGPA distributions, and subject engagement patterns.",
 }
 
-PALETTE = ["#2dd4bf", "#38bdf8", "#f59e0b", "#818cf8", "#34d399", "#94a3b8"]
-TEAL_SCALE = ["#115e59", "#0d9488", "#14b8a6", "#2dd4bf", "#5eead4"]
+BG_CARD = "#111827"
+BG_PAGE = "#0b1120"
+BORDER = "#1e293b"
+SPINE = "#334155"
+TEXT_MAIN = "#f1f5f9"
+TEXT_MUTED = "#94a3b8"
+TEAL = "#2dd4bf"
+SKY = "#38bdf8"
+AMBER = "#f59e0b"
+PALETTE = [TEAL, SKY, AMBER, "#818cf8", "#34d399", TEXT_MUTED]
+TEAL_SCALE = ["#115e59", "#0d9488", "#14b8a6", TEAL, "#5eead4"]
+TEAL_CMAP = LinearSegmentedColormap.from_list("christite_teal", TEAL_SCALE)
 
 
 def inject_styles():
@@ -50,305 +61,74 @@ def inject_styles():
         <style>
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
-        html, body, [class*="css"] {
-            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            color: #f1f5f9;
-        }
-        .stApp {
-            background-color: #0b1120;
-        }
-        .block-container {
-            padding-top: 1.25rem;
-            padding-bottom: 2.5rem;
-            max-width: 1460px;
-        }
+        html, body, [class*="css"] { font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: #f1f5f9; }
+        .stApp { background-color: #0b1120; }
+        .block-container { padding-top: 1.25rem; padding-bottom: 2.5rem; max-width: 1460px; }
 
-        /* Sidebar */
-        [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #090f1d 0%, #0f172a 100%);
-            border-right: 1px solid #1e293b;
-        }
-        [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] p,
-        [data-testid="stSidebar"] span,
-        [data-testid="stSidebar"] div {
-            color: #e2e8f0;
-        }
+        [data-testid="stSidebar"] { background: linear-gradient(180deg, #090f1d 0%, #0f172a 100%); border-right: 1px solid #1e293b; }
+        [data-testid="stSidebar"] label, [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] span, [data-testid="stSidebar"] div { color: #e2e8f0; }
         [data-testid="stSidebar"] .stMultiSelect [data-baseweb="select"] > div,
         [data-testid="stSidebar"] .stSelectbox [data-baseweb="select"] > div,
-        [data-testid="stSidebar"] .stDateInput input {
-            background-color: #1e293b;
-            border-color: #334155;
-            color: #f8fafc;
-        }
-        [data-testid="stSidebar"] [data-baseweb="tag"] {
-            background-color: #0f766e;
-            color: #ffffff;
-        }
-        [data-testid="stSidebar"] button[kind="secondary"] {
-            background-color: #1e293b;
-            border: 1px solid #334155;
-            color: #f1f5f9;
-        }
-        [data-testid="stSidebar"] button[kind="secondary"]:hover {
-            background-color: #0f766e;
-            border-color: #14b8a6;
-            color: #ffffff;
-        }
-        .sidebar-brand {
-            padding: 0.4rem 0.2rem 1rem 0.2rem;
-            border-bottom: 1px solid #1e293b;
-            margin-bottom: 1rem;
-        }
-        .sidebar-eyebrow {
-            font-size: 0.68rem;
-            letter-spacing: 0.16em;
-            text-transform: uppercase;
-            color: #2dd4bf !important;
-            font-weight: 700;
-        }
-        .sidebar-title {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 1.35rem;
-            font-weight: 800;
-            line-height: 1.25;
-            margin-top: 0.2rem;
-            color: #ffffff !important;
-        }
-        .sidebar-sub {
-            font-size: 0.76rem;
-            color: #94a3b8 !important;
-            margin-top: 0.25rem;
-        }
-        .sidebar-section {
-            font-size: 0.7rem;
-            font-weight: 700;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: #38bdf8 !important;
-            margin: 0.6rem 0 0.45rem 0;
-        }
-        .sidebar-status {
-            background-color: #111827;
-            border: 1px solid #1e293b;
-            border-radius: 10px;
-            padding: 0.75rem 0.9rem;
-            font-size: 0.84rem;
-            line-height: 1.65;
-            color: #cbd5e1 !important;
-        }
-        .sidebar-status strong {
-            color: #2dd4bf !important;
-        }
+        [data-testid="stSidebar"] .stDateInput input { background-color: #1e293b; border-color: #334155; color: #f8fafc; }
+        [data-testid="stSidebar"] [data-baseweb="tag"] { background-color: #0f766e; color: #ffffff; }
+        [data-testid="stSidebar"] button[kind="secondary"] { background-color: #1e293b; border: 1px solid #334155; color: #f1f5f9; }
+        [data-testid="stSidebar"] button[kind="secondary"]:hover { background-color: #0f766e; border-color: #14b8a6; color: #ffffff; }
 
-        /* Hero Banner */
+        .sidebar-brand { padding: 0.4rem 0.2rem 1rem 0.2rem; border-bottom: 1px solid #1e293b; margin-bottom: 1rem; }
+        .sidebar-eyebrow { font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase; color: #2dd4bf !important; font-weight: 700; }
+        .sidebar-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.35rem; font-weight: 800; line-height: 1.25; margin-top: 0.2rem; color: #ffffff !important; }
+        .sidebar-sub { font-size: 0.76rem; color: #94a3b8 !important; margin-top: 0.25rem; }
+        .sidebar-section { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #38bdf8 !important; margin: 0.6rem 0 0.45rem 0; }
+        .sidebar-status { background-color: #111827; border: 1px solid #1e293b; border-radius: 10px; padding: 0.75rem 0.9rem; font-size: 0.84rem; line-height: 1.65; color: #cbd5e1 !important; }
+        .sidebar-status strong { color: #2dd4bf !important; }
+
         .hero-banner {
             background: linear-gradient(125deg, #0f172a 0%, #132a46 52%, #0f4c5c 100%);
-            border: 1px solid rgba(45, 212, 191, 0.22);
-            border-radius: 16px;
-            padding: 1.45rem 1.85rem;
-            color: #f8fafc;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-            margin-bottom: 0.9rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1.5rem;
-            flex-wrap: wrap;
+            border: 1px solid rgba(45, 212, 191, 0.22); border-radius: 16px;
+            padding: 1.45rem 1.85rem; color: #f8fafc;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); margin-bottom: 0.9rem;
+            display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap;
         }
-        .hero-eyebrow {
-            text-transform: uppercase;
-            letter-spacing: 0.15em;
-            font-size: 0.68rem;
-            font-weight: 700;
-            color: #5eead4;
-            margin-bottom: 0.35rem;
-        }
-        .hero-banner h1 {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 1.85rem;
-            font-weight: 800;
-            margin: 0 0 0.3rem 0;
-            color: #ffffff;
-            letter-spacing: -0.02em;
-        }
-        .hero-banner p {
-            margin: 0;
-            font-size: 0.92rem;
-            color: #cbd5e1;
-            max-width: 780px;
-        }
-        .hero-pills {
-            display: flex;
-            gap: 0.55rem;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-        .hero-pill {
-            background: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(45, 212, 191, 0.32);
-            border-radius: 999px;
-            padding: 0.38rem 0.85rem;
-            font-size: 0.76rem;
-            font-weight: 600;
-            color: #e2e8f0;
-            white-space: nowrap;
-        }
+        .hero-eyebrow { text-transform: uppercase; letter-spacing: 0.15em; font-size: 0.68rem; font-weight: 700; color: #5eead4; margin-bottom: 0.35rem; }
+        .hero-banner h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.85rem; font-weight: 800; margin: 0 0 0.3rem 0; color: #ffffff; letter-spacing: -0.02em; }
+        .hero-banner p { margin: 0; font-size: 0.92rem; color: #cbd5e1; max-width: 780px; }
+        .hero-pills { display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center; }
+        .hero-pill { background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(45, 212, 191, 0.32); border-radius: 999px; padding: 0.38rem 0.85rem; font-size: 0.76rem; font-weight: 600; color: #e2e8f0; white-space: nowrap; }
 
-        /* Horizontal Navigation Tabs */
         div[data-testid="stRadio"] > div[role="radiogroup"] {
-            display: flex;
-            flex-direction: row;
-            flex-wrap: wrap;
-            gap: 0.45rem;
-            background: #111827;
-            padding: 0.35rem;
-            border-radius: 12px;
-            border: 1px solid #1e293b;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+            display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.45rem;
+            background: #111827; padding: 0.35rem; border-radius: 12px;
+            border: 1px solid #1e293b; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
         }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label {
-            margin: 0;
-            padding: 0.48rem 0.95rem;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.16s ease;
-            border: 1px solid transparent;
-        }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label > div:first-child {
-            display: none;
-        }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label p {
-            font-size: 0.86rem;
-            font-weight: 600;
-            color: #94a3b8;
-            margin: 0;
-        }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label:hover {
-            background-color: #1e293b;
-        }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label:hover p {
-            color: #f1f5f9;
-        }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) {
-            background-color: #0f766e;
-            box-shadow: 0 2px 10px rgba(20, 184, 166, 0.28);
-        }
-        div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) p {
-            color: #ffffff;
-            font-weight: 700;
-        }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label { margin: 0; padding: 0.48rem 0.95rem; border-radius: 8px; cursor: pointer; transition: all 0.16s ease; border: 1px solid transparent; }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label > div:first-child { display: none; }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label p { font-size: 0.86rem; font-weight: 600; color: #94a3b8; margin: 0; }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label:hover { background-color: #1e293b; }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label:hover p { color: #f1f5f9; }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) { background-color: #0f766e; box-shadow: 0 2px 10px rgba(20, 184, 166, 0.28); }
+        div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) p { color: #ffffff; font-weight: 700; }
 
-        /* Upload & Download buttons */
-        div[data-testid="stPopover"] > button {
-            height: 46px;
-            border-radius: 12px;
-            border: 1px solid #334155;
-            background-color: #111827;
-            color: #f1f5f9;
-            font-weight: 600;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-        }
-        div[data-testid="stPopover"] > button:hover {
-            border-color: #14b8a6;
-            color: #2dd4bf;
-            background-color: #0f292e;
-        }
-        div[data-testid="stDownloadButton"] > button {
-            border-radius: 10px;
-            border: 1px solid #334155;
-            background-color: #111827;
-            color: #f1f5f9;
-            font-weight: 600;
-        }
-        div[data-testid="stDownloadButton"] > button:hover {
-            border-color: #14b8a6;
-            color: #2dd4bf;
-            background-color: #0f292e;
-        }
+        div[data-testid="stPopover"] > button { height: 46px; border-radius: 12px; border: 1px solid #334155; background-color: #111827; color: #f1f5f9; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+        div[data-testid="stPopover"] > button:hover, div[data-testid="stDownloadButton"] > button:hover { border-color: #14b8a6; color: #2dd4bf; background-color: #0f292e; }
+        div[data-testid="stDownloadButton"] > button { border-radius: 10px; border: 1px solid #334155; background-color: #111827; color: #f1f5f9; font-weight: 600; }
 
-        /* Context bar */
-        .context-strip {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            padding: 0.6rem 0.2rem 0.95rem 0.2rem;
-            font-size: 0.83rem;
-            color: #94a3b8;
-        }
-        .context-strip strong {
-            color: #e2e8f0;
-        }
+        .context-strip { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.2rem 0.95rem 0.2rem; font-size: 0.83rem; color: #94a3b8; }
+        .context-strip strong { color: #e2e8f0; }
 
-        /* KPI Cards */
-        .kpi-card {
-            background: #111827;
-            border: 1px solid #1e293b;
-            border-top: 3px solid #14b8a6;
-            border-radius: 13px;
-            padding: 1rem 1.15rem;
-            min-height: 112px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
-        }
-        .kpi-label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.07em;
-            color: #94a3b8;
-            margin-bottom: 0.45rem;
-        }
-        .kpi-value {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 1.7rem;
-            font-weight: 800;
-            color: #f8fafc;
-            line-height: 1.15;
-        }
-        .kpi-note {
-            font-size: 0.76rem;
-            color: #94a3b8;
-            margin-top: 0.38rem;
-        }
+        .kpi-card { background: #111827; border: 1px solid #1e293b; border-top: 3px solid #14b8a6; border-radius: 13px; padding: 1rem 1.15rem; min-height: 112px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24); }
+        .kpi-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #94a3b8; margin-bottom: 0.45rem; }
+        .kpi-value { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.7rem; font-weight: 800; color: #f8fafc; line-height: 1.15; }
+        .kpi-note { font-size: 0.76rem; color: #94a3b8; margin-top: 0.38rem; }
 
-        /* Section headers */
-        .section-head {
-            margin: 1.35rem 0 0.65rem 0;
-        }
-        .section-head h3 {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: #f1f5f9;
-            margin: 0 0 0.15rem 0;
-        }
-        .section-head p {
-            font-size: 0.82rem;
-            color: #94a3b8;
-            margin: 0;
-        }
+        .section-head { margin: 1.35rem 0 0.65rem 0; }
+        .section-head h3 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.15rem; font-weight: 700; color: #f1f5f9; margin: 0 0 0.15rem 0; }
+        .section-head p { font-size: 0.82rem; color: #94a3b8; margin: 0; }
 
-        /* Containers / Tables */
-        div[data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #111827;
-            border: 1px solid #1e293b;
-            border-radius: 14px;
-            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
-        }
-        div[data-testid="stDataFrame"] {
-            border-radius: 10px;
-            overflow: hidden;
-        }
-        hr {
-            border-color: #1e293b;
-        }
-        .footnote {
-            font-size: 0.77rem;
-            color: #94a3b8;
-            margin-top: 0.5rem;
-        }
+        div[data-testid="stVerticalBlockBorderWrapper"] { background-color: #111827; border: 1px solid #1e293b; border-radius: 14px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24); }
+        div[data-testid="stDataFrame"] { border-radius: 10px; overflow: hidden; }
+        hr { border-color: #1e293b; }
+        .footnote { font-size: 0.77rem; color: #94a3b8; margin-top: 0.5rem; }
         </style>
         """,
         unsafe_allow_html=True,
@@ -358,26 +138,19 @@ def inject_styles():
 def prepare_dataframe(raw_df):
     df = raw_df.copy()
     df.columns = [str(c).strip() for c in df.columns]
-    missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
         return None, missing
 
     df["activity_date"] = pd.to_datetime(df["activity_date"], errors="coerce")
-    numeric_cols = [
-        "semester", "views", "likes", "comments", "shares",
-        "downloads", "response_hours", "attendance_pct", "cgpa",
-    ]
-    for col in numeric_cols:
+    for col in ["semester", "views", "likes", "comments", "shares", "downloads", "response_hours", "attendance_pct", "cgpa"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
     df = df.dropna(subset=["activity_date"]).copy()
     for col in ["views", "likes", "comments", "shares", "downloads"]:
         df[col] = df[col].fillna(0).clip(lower=0)
 
-    for col in [
-        "department", "subject", "activity_type", "post_category",
-        "resource_type", "faculty_name", "question_status", "academic_year",
-    ]:
+    for col in ["department", "subject", "activity_type", "post_category", "resource_type", "faculty_name", "question_status", "academic_year"]:
         df[col] = df[col].fillna("Unknown").astype(str).str.strip()
 
     return df, []
@@ -385,8 +158,7 @@ def prepare_dataframe(raw_df):
 
 @st.cache_data(show_spinner=False)
 def load_default_dataset(path_str):
-    raw = pd.read_csv(path_str)
-    df, missing = prepare_dataframe(raw)
+    df, missing = prepare_dataframe(pd.read_csv(path_str))
     if missing:
         raise ValueError(f"Default dataset missing required columns: {', '.join(missing)}")
     return df
@@ -395,18 +167,11 @@ def load_default_dataset(path_str):
 def load_active_dataset(uploaded_file):
     if uploaded_file is not None:
         try:
-            raw = pd.read_csv(uploaded_file)
-            df, missing = prepare_dataframe(raw)
+            df, missing = prepare_dataframe(pd.read_csv(uploaded_file))
             if missing:
-                st.error(
-                    f"Uploaded CSV is missing required columns: {', '.join(missing)}. "
-                    "Showing the default university dataset instead."
-                )
+                st.error(f"Uploaded CSV is missing required columns: {', '.join(missing)}. Showing the default university dataset instead.")
             elif df.empty:
-                st.error(
-                    "Uploaded CSV has no valid rows after date parsing. "
-                    "Showing the default university dataset instead."
-                )
+                st.error("Uploaded CSV has no valid rows after date parsing. Showing the default university dataset instead.")
             else:
                 return df, f"Uploaded CSV ({uploaded_file.name})", True
         except Exception as exc:
@@ -416,174 +181,164 @@ def load_active_dataset(uploaded_file):
         st.error(f"Default dataset not found at `{DATA_PATH}`.")
         st.stop()
 
-    df = load_default_dataset(str(DATA_PATH))
-    return df, "Default Dataset", False
+    return load_default_dataset(str(DATA_PATH)), "Default Dataset", False
 
 
 def metric_card(label, value, note):
     st.markdown(
-        f"""
-        <div class="kpi-card">
-            <div class="kpi-label">{label}</div>
-            <div class="kpi-value">{value}</div>
-            <div class="kpi-note">{note}</div>
-        </div>
-        """,
+        f"<div class='kpi-card'><div class='kpi-label'>{label}</div><div class='kpi-value'>{value}</div><div class='kpi-note'>{note}</div></div>",
         unsafe_allow_html=True,
     )
 
 
 def section_header(title, subtitle):
-    st.markdown(
-        f"""
-        <div class="section-head">
-            <h3>{title}</h3>
-            <p>{subtitle}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.markdown(f"<div class='section-head'><h3>{title}</h3><p>{subtitle}</p></div>", unsafe_allow_html=True)
 
 
-def style_figure(fig, title, height=340, show_legend=True, xaxis_title=None, yaxis_title=None):
-    fig.update_layout(
-        template="plotly_dark",
-        title=dict(
-            text=title,
-            font=dict(family="Plus Jakarta Sans, sans-serif", size=15, color="#f1f5f9"),
-            x=0,
-            xanchor="left",
-        ),
-        font=dict(family="DM Sans, sans-serif", size=12, color="#cbd5e1"),
-        height=height,
-        margin=dict(l=12, r=12, t=44, b=14),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        showlegend=show_legend,
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1,
-            title_text="",
-            font=dict(color="#cbd5e1"),
-        ),
-        hoverlabel=dict(
-            bgcolor="#1e293b",
-            bordercolor="#2dd4bf",
-            font_color="#f8fafc",
-            font_size=12,
-        ),
+def make_fig(title, figsize=(6.8, 3.9), xlabel="", ylabel="", grid_axis="y"):
+    fig, ax = plt.subplots(figsize=figsize, dpi=140)
+    fig.patch.set_facecolor(BG_CARD)
+    ax.set_facecolor(BG_CARD)
+    ax.set_title(title, loc="left", fontsize=11.5, fontweight="bold", color=TEXT_MAIN, pad=12)
+    if xlabel:
+        ax.set_xlabel(xlabel, fontsize=9.5, color="#cbd5e1", labelpad=6)
+    if ylabel:
+        ax.set_ylabel(ylabel, fontsize=9.5, color="#cbd5e1", labelpad=6)
+    ax.tick_params(colors=TEXT_MUTED, labelsize=8.8)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("bottom", "left"):
+        ax.spines[side].set_color(SPINE)
+    if grid_axis:
+        ax.grid(axis=grid_axis, color=BORDER, linestyle="--", linewidth=0.7, alpha=0.9)
+        ax.set_axisbelow(True)
+    return fig, ax
+
+
+def render_fig(fig):
+    fig.tight_layout(pad=1.2)
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+
+def scale_colors(values):
+    vals = np.asarray(values, dtype=float)
+    vmin, vmax = np.nanmin(vals), np.nanmax(vals)
+    norm = Normalize(vmin=vmin - 1e-6 if vmin == vmax else vmin, vmax=vmax)
+    return [TEAL_CMAP(norm(v)) for v in vals]
+
+
+def format_date_axis(ax):
+    locator = mdates.AutoDateLocator(minticks=4, maxticks=7)
+    ax.xaxis.set_major_locator(locator)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+
+
+def plot_barh(df, x_col, y_col, title, color_col=None, fmt="{:,.0f}", xlabel="", figsize=(6.6, 4.0)):
+    fig, ax = make_fig(title, figsize=figsize, xlabel=xlabel, grid_axis="x")
+    colors = scale_colors(df[color_col or x_col].values)
+    bars = ax.barh(df[y_col].astype(str), df[x_col].values, color=colors, height=0.62)
+    max_val = float(df[x_col].max()) if len(df) else 1.0
+    ax.set_xlim(0, max_val * 1.18 if max_val > 0 else 1)
+    for bar, val in zip(bars, df[x_col].values):
+        ax.text(val + max_val * 0.02, bar.get_y() + bar.get_height() / 2, fmt.format(val), va="center", ha="left", fontsize=8.5, color="#e2e8f0")
+    render_fig(fig)
+
+
+def plot_bar(df, x_col, y_col, title, color_col=None, fmt="{:,.0f}", rotate_x=0, ylim=None, xlabel="", ylabel="", figsize=(6.6, 4.0)):
+    fig, ax = make_fig(title, figsize=figsize, xlabel=xlabel, ylabel=ylabel, grid_axis="y")
+    colors = scale_colors(df[color_col or y_col].values)
+    x_labels = df[x_col].astype(str).tolist()
+    bars = ax.bar(x_labels, df[y_col].values, color=colors, width=0.58)
+    max_val = float(df[y_col].max()) if len(df) else 1.0
+    ax.set_ylim(*(ylim if ylim else (0, max_val * 1.16 if max_val > 0 else 1)))
+    top_pad = (ax.get_ylim()[1] - ax.get_ylim()[0]) * 0.02
+    for bar, val in zip(bars, df[y_col].values):
+        ax.text(bar.get_x() + bar.get_width() / 2, val + top_pad, fmt.format(val), ha="center", va="bottom", fontsize=8.5, color="#e2e8f0")
+    if rotate_x:
+        ax.tick_params(axis="x", rotation=rotate_x)
+        for lbl in ax.get_xticklabels():
+            lbl.set_ha("right")
+    render_fig(fig)
+
+
+def plot_donut(labels, values, title, colors=None, figsize=(6.4, 3.9)):
+    fig, ax = make_fig(title, figsize=figsize, grid_axis=None)
+    wedge_colors = colors or PALETTE[: len(labels)]
+    wedges, _, autotexts = ax.pie(
+        values,
+        colors=wedge_colors,
+        startangle=90,
+        counterclock=False,
+        autopct=lambda pct: f"{pct:.1f}%" if pct >= 4.0 else "",
+        pctdistance=0.72,
+        wedgeprops=dict(width=0.42, edgecolor=BG_CARD, linewidth=2),
     )
-    fig.update_xaxes(showgrid=False, linecolor="#334155", tickfont=dict(color="#94a3b8"), title_font=dict(color="#cbd5e1"))
-    fig.update_yaxes(gridcolor="#1e293b", zerolinecolor="#334155", tickfont=dict(color="#94a3b8"), title_font=dict(color="#cbd5e1"))
-    if xaxis_title is not None:
-        fig.update_xaxes(title_text=xaxis_title)
-    if yaxis_title is not None:
-        fig.update_yaxes(title_text=yaxis_title)
-    return fig
+    for txt in autotexts:
+        txt.set_color("#0b1120")
+        txt.set_fontsize(8.5)
+        txt.set_fontweight("bold")
+    ax.legend(
+        wedges,
+        [f"{lbl} ({val:,})" for lbl, val in zip(labels, values)],
+        loc="center left",
+        bbox_to_anchor=(0.92, 0.5),
+        frameon=False,
+        fontsize=8.5,
+        labelcolor="#cbd5e1",
+    )
+    ax.set_aspect("equal")
+    render_fig(fig)
 
 
 def reset_filter_state():
     for key in ["flt_period", "flt_dept", "flt_sem", "flt_type", "flt_subj", "flt_year"]:
-        if key in st.session_state:
-            del st.session_state[key]
+        st.session_state.pop(key, None)
 
 
 def render_sidebar_filters(df):
     st.sidebar.markdown(
-        """
-        <div class="sidebar-brand">
-            <div class="sidebar-eyebrow">UNIVERSITY PLATFORM</div>
-            <div class="sidebar-title">Christite</div>
-            <div class="sidebar-sub">Community • Collaboration • Faculty</div>
-        </div>
-        """,
+        "<div class='sidebar-brand'><div class='sidebar-eyebrow'>UNIVERSITY PLATFORM</div><div class='sidebar-title'>Christite</div><div class='sidebar-sub'>Community • Collaboration • Faculty</div></div>",
         unsafe_allow_html=True,
     )
-
     st.sidebar.markdown("<div class='sidebar-section'>Filter Workspace</div>", unsafe_allow_html=True)
 
-    min_d = df["activity_date"].min().date()
-    max_d = df["activity_date"].max().date()
+    min_d, max_d = df["activity_date"].min().date(), df["activity_date"].max().date()
+    period = st.sidebar.selectbox("Time window", ["Full Term", "Last 90 Days", "Last 30 Days", "Custom Range"], key="flt_period")
 
-    period_choice = st.sidebar.selectbox(
-        "Time window",
-        ["Full Term", "Last 90 Days", "Last 30 Days", "Custom Range"],
-        key="flt_period",
-    )
-
-    if period_choice == "Full Term":
+    if period == "Full Term":
         start_d, end_d = min_d, max_d
-    elif period_choice == "Last 90 Days":
+    elif period == "Last 90 Days":
         start_d, end_d = max(min_d, max_d - timedelta(days=89)), max_d
-    elif period_choice == "Last 30 Days":
+    elif period == "Last 30 Days":
         start_d, end_d = max(min_d, max_d - timedelta(days=29)), max_d
     else:
-        picked = st.sidebar.date_input(
-            "Select date range",
-            value=(max(min_d, max_d - timedelta(days=89)), max_d),
-            min_value=min_d,
-            max_value=max_d,
-        )
-        if isinstance(picked, tuple) and len(picked) == 2:
-            start_d, end_d = picked
-        elif isinstance(picked, tuple) and len(picked) == 1:
-            start_d = end_d = picked[0]
-        else:
-            start_d = end_d = picked
+        picked = st.sidebar.date_input("Select date range", value=(max(min_d, max_d - timedelta(days=89)), max_d), min_value=min_d, max_value=max_d)
+        start_d, end_d = picked if isinstance(picked, tuple) and len(picked) == 2 else ((picked[0], picked[0]) if isinstance(picked, tuple) else (picked, picked))
         if start_d > end_d:
             start_d, end_d = end_d, start_d
 
-    dept_opts = sorted(df["department"].dropna().unique().tolist())
-    sem_opts = sorted(df["semester"].dropna().astype(int).unique().tolist())
-    type_opts = sorted(df["activity_type"].dropna().unique().tolist())
-    subj_opts = sorted(df["subject"].dropna().unique().tolist())
-    year_opts = sorted(df["academic_year"].dropna().unique().tolist())
-
-    sel_depts = st.sidebar.multiselect("Department", dept_opts, default=[], placeholder="All departments", key="flt_dept")
-    sel_sems = st.sidebar.multiselect(
-        "Semester",
-        sem_opts,
-        default=[],
-        format_func=lambda s: f"Semester {s}",
-        placeholder="All semesters",
-        key="flt_sem",
-    )
-    sel_types = st.sidebar.multiselect("Activity type", type_opts, default=[], placeholder="All activity types", key="flt_type")
-    sel_subjs = st.sidebar.multiselect("Subject", subj_opts, default=[], placeholder="All subjects", key="flt_subj")
-    sel_years = st.sidebar.multiselect("Academic year", year_opts, default=[], placeholder="All years", key="flt_year")
+    opts = lambda col: sorted(df[col].dropna().unique().tolist())
+    sel_depts = st.sidebar.multiselect("Department", opts("department"), default=[], placeholder="All departments", key="flt_dept")
+    sel_sems = st.sidebar.multiselect("Semester", sorted(df["semester"].dropna().astype(int).unique().tolist()), default=[], format_func=lambda s: f"Semester {s}", placeholder="All semesters", key="flt_sem")
+    sel_types = st.sidebar.multiselect("Activity type", opts("activity_type"), default=[], placeholder="All activity types", key="flt_type")
+    sel_subjs = st.sidebar.multiselect("Subject", opts("subject"), default=[], placeholder="All subjects", key="flt_subj")
+    sel_years = st.sidebar.multiselect("Academic year", opts("academic_year"), default=[], placeholder="All years", key="flt_year")
 
     st.sidebar.button("Reset all filters", on_click=reset_filter_state, width="stretch")
 
     mask = (df["activity_date"].dt.date >= start_d) & (df["activity_date"].dt.date <= end_d)
-    if sel_depts:
-        mask &= df["department"].isin(sel_depts)
-    if sel_sems:
-        mask &= df["semester"].isin(sel_sems)
-    if sel_types:
-        mask &= df["activity_type"].isin(sel_types)
-    if sel_subjs:
-        mask &= df["subject"].isin(sel_subjs)
-    if sel_years:
-        mask &= df["academic_year"].isin(sel_years)
-
-    filtered = df.loc[mask].copy()
+    for sel, col in [(sel_depts, "department"), (sel_sems, "semester"), (sel_types, "activity_type"), (sel_subjs, "subject"), (sel_years, "academic_year")]:
+        if sel:
+            mask &= df[col].isin(sel)
 
     st.sidebar.markdown("---")
     st.sidebar.markdown("<div class='sidebar-section'>Dataset Status</div>", unsafe_allow_html=True)
     st.sidebar.markdown(
-        f"""
-        <div class="sidebar-status">
-            <div>Loaded Records: <strong>{len(df):,}</strong></div>
-            <div>Students: <strong>{df['student_id'].nunique():,}</strong></div>
-        </div>
-        """,
+        f"<div class='sidebar-status'><div>Loaded Records: <strong>{len(df):,}</strong></div><div>Students: <strong>{df['student_id'].nunique():,}</strong></div></div>",
         unsafe_allow_html=True,
     )
-
-    return filtered, start_d, end_d
+    return df.loc[mask].copy(), start_d, end_d
 
 
 def render_overview(f):
@@ -609,114 +364,43 @@ def render_overview(f):
     col_left, col_right = st.columns([1.55, 1])
     with col_left:
         with st.container(border=True):
-            daily = (
-                f.set_index("activity_date")
-                .resample("D")
-                .size()
-                .reset_index(name="Activities")
-            )
+            daily = f.set_index("activity_date").resample("D").size().reset_index(name="Activities")
             daily["7-Day Avg"] = daily["Activities"].rolling(7, min_periods=1).mean()
-            fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(
-                    x=daily["activity_date"],
-                    y=daily["Activities"],
-                    mode="lines",
-                    name="Daily Activities",
-                    line=dict(color="#14b8a6", width=1.6),
-                    fill="tozeroy",
-                    fillcolor="rgba(20, 184, 166, 0.14)",
-                )
-            )
-            fig.add_trace(
-                go.Scatter(
-                    x=daily["activity_date"],
-                    y=daily["7-Day Avg"],
-                    mode="lines",
-                    name="7-Day Rolling Avg",
-                    line=dict(color="#38bdf8", width=2.4),
-                )
-            )
-            style_figure(fig, "Daily Community Activity", height=340, xaxis_title="Date", yaxis_title="Activities")
-            st.plotly_chart(fig, width="stretch")
+            fig, ax = make_fig("Daily Community Activity", figsize=(8.2, 3.8), xlabel="Date", ylabel="Activities")
+            ax.plot(daily["activity_date"], daily["Activities"], color="#14b8a6", linewidth=1.4, label="Daily Activities")
+            ax.fill_between(daily["activity_date"], daily["Activities"], color="#14b8a6", alpha=0.16)
+            ax.plot(daily["activity_date"], daily["7-Day Avg"], color=SKY, linewidth=2.2, label="7-Day Rolling Avg")
+            format_date_axis(ax)
+            ax.legend(frameon=False, loc="upper left", ncol=2, fontsize=8.5, labelcolor="#cbd5e1")
+            render_fig(fig)
 
     with col_right:
         with st.container(border=True):
-            dept_df = (
-                f.groupby("department", as_index=False)
-                .agg(Activities=("activity_id", "count"), Students=("student_id", "nunique"))
-                .sort_values("Activities", ascending=True)
-            )
-            fig = px.bar(
-                dept_df,
-                x="Activities",
-                y="department",
-                orientation="h",
-                color="Activities",
-                color_continuous_scale=TEAL_SCALE,
-                text="Activities",
-                hover_data=["Students"],
-            )
-            fig.update_traces(texttemplate="%{text:,}", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-            style_figure(fig, "Department Participation", height=340, show_legend=False, xaxis_title="Activities", yaxis_title="")
-            fig.update_coloraxes(showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            dept_df = f.groupby("department", as_index=False).agg(Activities=("activity_id", "count")).sort_values("Activities", ascending=True)
+            plot_barh(dept_df, "Activities", "department", "Department Participation", xlabel="Activities", figsize=(5.8, 3.8))
 
     col_a, col_b = st.columns(2)
     with col_a:
         with st.container(border=True):
-            mix_df = (
-                f.groupby("activity_type", as_index=False)
-                .size()
-                .rename(columns={"size": "Count"})
-                .sort_values("Count", ascending=False)
-            )
-            fig = px.pie(
-                mix_df,
-                names="activity_type",
-                values="Count",
-                hole=0.58,
-                color_discrete_sequence=PALETTE,
-            )
-            fig.update_traces(textposition="inside", textinfo="percent+label", textfont=dict(color="#0f172a"))
-            style_figure(fig, "Activity Mix", height=330, show_legend=False)
-            st.plotly_chart(fig, width="stretch")
+            mix_df = f.groupby("activity_type", as_index=False).size().rename(columns={"size": "Count"}).sort_values("Count", ascending=False)
+            plot_donut(mix_df["activity_type"].tolist(), mix_df["Count"].tolist(), "Activity Mix")
 
     with col_b:
         with st.container(border=True):
             subj_df = (
                 f.groupby("subject", as_index=False)
-                .agg(Comments=("comments", "sum"), Views=("views", "sum"), Activities=("activity_id", "count"))
+                .agg(Comments=("comments", "sum"))
                 .sort_values("Comments", ascending=False)
                 .head(8)
                 .sort_values("Comments", ascending=True)
             )
-            fig = px.bar(
-                subj_df,
-                x="Comments",
-                y="subject",
-                orientation="h",
-                color="Comments",
-                color_continuous_scale=TEAL_SCALE,
-                text="Comments",
-                hover_data=["Views", "Activities"],
-            )
-            fig.update_traces(texttemplate="%{text:,}", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-            style_figure(fig, "Most Discussed Subjects (Top 8)", height=330, show_legend=False, xaxis_title="Total Comments", yaxis_title="")
-            fig.update_coloraxes(showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            plot_barh(subj_df, "Comments", "subject", "Most Discussed Subjects (Top 8)", xlabel="Total Comments")
 
     section_header("Department Summary", "Comparison of student reach, activity volume, engagement, and resource downloads.")
     with st.container(border=True):
         summary = (
             f.groupby("department", as_index=False)
-            .agg(
-                Students=("student_id", "nunique"),
-                Activities=("activity_id", "count"),
-                Views=("views", "sum"),
-                Comments=("comments", "sum"),
-                Downloads=("downloads", "sum"),
-            )
+            .agg(Students=("student_id", "nunique"), Activities=("activity_id", "count"), Views=("views", "sum"), Comments=("comments", "sum"), Downloads=("downloads", "sum"))
             .sort_values("Activities", ascending=False)
         )
         st.dataframe(
@@ -741,7 +425,6 @@ def render_community(f):
         return
 
     posts["total_engagement"] = posts["likes"] + posts["comments"] + posts["shares"]
-
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         metric_card("Community Posts", f"{len(posts):,}", "Discussions, questions, groups & notices")
@@ -757,82 +440,41 @@ def render_community(f):
     col_a, col_b = st.columns(2)
     with col_a:
         with st.container(border=True):
-            cat_df = (
-                posts.groupby("post_category", as_index=False)
-                .agg(Posts=("activity_id", "count"), Views=("views", "sum"))
-                .sort_values("Posts", ascending=False)
-            )
-            fig = px.bar(
-                cat_df,
-                x="post_category",
-                y="Posts",
-                color="Views",
-                color_continuous_scale=TEAL_SCALE,
-                text="Posts",
-            )
-            fig.update_traces(texttemplate="%{text:,}", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-            style_figure(fig, "Posts by Category", height=350, show_legend=False, xaxis_title="Category", yaxis_title="Posts")
-            fig.update_xaxes(tickangle=-18)
-            st.plotly_chart(fig, width="stretch")
+            cat_df = posts.groupby("post_category", as_index=False).agg(Posts=("activity_id", "count"), Views=("views", "sum")).sort_values("Posts", ascending=False)
+            plot_bar(cat_df, "post_category", "Posts", "Posts by Category", color_col="Views", rotate_x=20, xlabel="Category", ylabel="Posts")
 
     with col_b:
         with st.container(border=True):
             scatter_df = posts.sample(1200, random_state=42) if len(posts) > 1200 else posts
-            fig = px.scatter(
-                scatter_df,
-                x="views",
-                y="comments",
-                size="likes",
-                size_max=16,
-                opacity=0.72,
-                color="department",
-                color_discrete_sequence=PALETTE,
-                hover_data=["post_title", "subject", "post_category"],
-            )
-            title_suffix = " (1,200-post sample)" if len(posts) > 1200 else ""
-            style_figure(fig, f"Content Reach vs. Discussion{title_suffix}", height=350, xaxis_title="Views", yaxis_title="Comments")
-            st.plotly_chart(fig, width="stretch")
+            suffix = " (1,200-post sample)" if len(posts) > 1200 else ""
+            fig, ax = make_fig(f"Content Reach vs. Discussion{suffix}", figsize=(6.6, 4.0), xlabel="Views", ylabel="Comments", grid_axis="both")
+            max_likes = max(float(scatter_df["likes"].max()), 1.0)
+            for idx, (dept, grp) in enumerate(scatter_df.groupby("department")):
+                sizes = 18 + (grp["likes"].values / max_likes) * 140
+                ax.scatter(grp["views"], grp["comments"], s=sizes, alpha=0.65, color=PALETTE[idx % len(PALETTE)], edgecolors="none", label=dept)
+            ax.legend(frameon=False, loc="upper left", ncol=3, fontsize=7.8, markerscale=0.7, labelcolor="#cbd5e1")
+            render_fig(fig)
 
     with st.container(border=True):
-        weekly = (
-            posts.set_index("activity_date")
-            .resample("W")
-            .agg(Posts=("activity_id", "count"), Comments=("comments", "sum"))
-            .reset_index()
-        )
-        fig = make_subplots(specs=[[{"secondary_y": True}]])
-        fig.add_trace(
-            go.Scatter(
-                x=weekly["activity_date"],
-                y=weekly["Posts"],
-                name="Weekly Posts",
-                mode="lines+markers",
-                line=dict(color="#2dd4bf", width=2.5),
-            ),
-            secondary_y=False,
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=weekly["activity_date"],
-                y=weekly["Comments"],
-                name="Weekly Comments",
-                mode="lines+markers",
-                line=dict(color="#38bdf8", width=2.5, dash="dot"),
-            ),
-            secondary_y=True,
-        )
-        style_figure(fig, "Weekly Participation Trend", height=320, xaxis_title="Week")
-        fig.update_yaxes(title_text="Posts", secondary_y=False)
-        fig.update_yaxes(title_text="Comments", secondary_y=True, showgrid=False)
-        st.plotly_chart(fig, width="stretch")
+        weekly = posts.set_index("activity_date").resample("W").agg(Posts=("activity_id", "count"), Comments=("comments", "sum")).reset_index()
+        fig, ax1 = make_fig("Weekly Participation Trend", figsize=(12.2, 3.4), xlabel="Week", ylabel="Posts")
+        ax2 = ax1.twinx()
+        ax2.spines["top"].set_visible(False)
+        ax2.spines["left"].set_visible(False)
+        ax2.spines["right"].set_color(SPINE)
+        ax2.set_ylabel("Comments", fontsize=9.5, color="#cbd5e1", labelpad=6)
+        ax2.tick_params(colors=TEXT_MUTED, labelsize=8.8)
+
+        l1 = ax1.plot(weekly["activity_date"], weekly["Posts"], color=TEAL, linewidth=2.2, marker="o", markersize=4.5, label="Weekly Posts")
+        l2 = ax2.plot(weekly["activity_date"], weekly["Comments"], color=SKY, linewidth=2.2, linestyle=":", marker="s", markersize=4.2, label="Weekly Comments")
+        format_date_axis(ax1)
+        lines = l1 + l2
+        ax1.legend(lines, [l.get_label() for l in lines], frameon=False, loc="upper left", ncol=2, fontsize=8.8, labelcolor="#cbd5e1")
+        render_fig(fig)
 
     section_header("Top Community Content", "Highest-reach posts matching the active filters.")
     with st.container(border=True):
-        top_posts = (
-            posts.sort_values(["views", "comments"], ascending=False)
-            [["activity_date", "department", "subject", "post_category", "post_title", "views", "likes", "comments"]]
-            .head(15)
-        )
+        top_posts = posts.sort_values(["views", "comments"], ascending=False)[["activity_date", "department", "subject", "post_category", "post_title", "views", "likes", "comments"]].head(15)
         st.dataframe(
             top_posts,
             width="stretch",
@@ -871,64 +513,25 @@ def render_resources(f):
     col_a, col_b = st.columns([1.2, 1])
     with col_a:
         with st.container(border=True):
-            subj_res = (
-                res.groupby("subject", as_index=False)
-                .agg(Downloads=("downloads", "sum"), Uploads=("activity_id", "count"))
-                .sort_values("Downloads", ascending=True)
-            )
-            fig = px.bar(
-                subj_res,
-                x="Downloads",
-                y="subject",
-                orientation="h",
-                color="Downloads",
-                color_continuous_scale=TEAL_SCALE,
-                text="Downloads",
-                hover_data=["Uploads"],
-            )
-            fig.update_traces(texttemplate="%{text:,}", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-            style_figure(fig, "Downloads by Subject", height=370, show_legend=False, xaxis_title="Downloads", yaxis_title="")
-            fig.update_coloraxes(showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            subj_res = res.groupby("subject", as_index=False).agg(Downloads=("downloads", "sum")).sort_values("Downloads", ascending=True)
+            plot_barh(subj_res, "Downloads", "subject", "Downloads by Subject", xlabel="Downloads", figsize=(7.0, 4.4))
 
     with col_b:
         with st.container(border=True):
-            fmt_df = (
-                res.groupby("resource_type", as_index=False)
-                .agg(Uploads=("activity_id", "count"), Downloads=("downloads", "sum"))
-                .sort_values("Uploads", ascending=False)
-            )
-            fig = px.pie(
-                fmt_df,
-                names="resource_type",
-                values="Uploads",
-                hole=0.56,
-                color_discrete_sequence=PALETTE,
-                hover_data=["Downloads"],
-            )
-            fig.update_traces(textposition="inside", textinfo="percent+label", textfont=dict(color="#0f172a"))
-            style_figure(fig, "Shared Resource Formats", height=370, show_legend=False)
-            st.plotly_chart(fig, width="stretch")
+            fmt_df = res.groupby("resource_type", as_index=False).agg(Uploads=("activity_id", "count")).sort_values("Uploads", ascending=False)
+            plot_donut(fmt_df["resource_type"].tolist(), fmt_df["Uploads"].tolist(), "Shared Resource Formats", figsize=(6.0, 4.4))
 
     with st.container(border=True):
-        rtrend = (
-            res.set_index("activity_date")
-            .resample("W")
-            .agg(Downloads=("downloads", "sum"))
-            .reset_index()
-        )
-        fig = px.area(rtrend, x="activity_date", y="Downloads")
-        fig.update_traces(line_color="#2dd4bf", fillcolor="rgba(45, 212, 191, 0.16)")
-        style_figure(fig, "Weekly Resource Downloads", height=300, show_legend=False, xaxis_title="Week", yaxis_title="Downloads")
-        st.plotly_chart(fig, width="stretch")
+        rtrend = res.set_index("activity_date").resample("W").agg(Downloads=("downloads", "sum")).reset_index()
+        fig, ax = make_fig("Weekly Resource Downloads", figsize=(12.2, 3.2), xlabel="Week", ylabel="Downloads")
+        ax.plot(rtrend["activity_date"], rtrend["Downloads"], color=TEAL, linewidth=2.2)
+        ax.fill_between(rtrend["activity_date"], rtrend["Downloads"], color=TEAL, alpha=0.18)
+        format_date_axis(ax)
+        render_fig(fig)
 
     section_header("Top Shared Resources", "Most downloaded academic materials in the selected filters.")
     with st.container(border=True):
-        top_res = (
-            res.sort_values("downloads", ascending=False)
-            [["activity_date", "department", "semester", "subject", "post_title", "resource_type", "student_name", "downloads"]]
-            .head(20)
-        )
+        top_res = res.sort_values("downloads", ascending=False)[["activity_date", "department", "semester", "subject", "post_title", "resource_type", "student_name", "downloads"]].head(20)
         st.dataframe(
             top_res,
             width="stretch",
@@ -972,26 +575,10 @@ def render_faculty(f):
     col_a, col_b = st.columns([1, 1.35])
     with col_a:
         with st.container(border=True):
-            status_df = (
-                questions.groupby("question_status", as_index=False)
-                .size()
-                .rename(columns={"size": "Questions"})
-            )
-            fig = px.pie(
-                status_df,
-                names="question_status",
-                values="Questions",
-                hole=0.56,
-                color="question_status",
-                color_discrete_map={
-                    "Answered": "#2dd4bf",
-                    "Pending": "#f59e0b",
-                    "In Progress": "#38bdf8",
-                },
-            )
-            fig.update_traces(textposition="inside", textinfo="percent+label", textfont=dict(color="#0f172a"))
-            style_figure(fig, "Question Resolution Status", height=360, show_legend=False)
-            st.plotly_chart(fig, width="stretch")
+            status_df = questions.groupby("question_status", as_index=False).size().rename(columns={"size": "Questions"})
+            status_colors = {"Answered": TEAL, "Pending": AMBER, "In Progress": SKY}
+            colors = [status_colors.get(s, TEXT_MUTED) for s in status_df["question_status"]]
+            plot_donut(status_df["question_status"].tolist(), status_df["Questions"].tolist(), "Question Resolution Status", colors=colors, figsize=(5.6, 4.1))
 
     with col_b:
         with st.container(border=True):
@@ -1001,52 +588,21 @@ def render_faculty(f):
             else:
                 by_fac = (
                     fac_answered.groupby("faculty_name", as_index=False)
-                    .agg(
-                        Avg_Response_Hours=("response_hours", "mean"),
-                        Answered=("activity_id", "count"),
-                    )
+                    .agg(Avg_Response_Hours=("response_hours", "mean"), Answered=("activity_id", "count"))
                     .sort_values("Avg_Response_Hours", ascending=False)
                 )
-                fig = px.bar(
-                    by_fac,
-                    x="Avg_Response_Hours",
-                    y="faculty_name",
-                    orientation="h",
-                    color="Answered",
-                    color_continuous_scale=TEAL_SCALE,
-                    text="Avg_Response_Hours",
-                    hover_data=["Answered"],
-                )
-                fig.update_traces(texttemplate="%{text:.1f}h", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-                style_figure(
-                    fig,
-                    "Average Response Time by Faculty",
-                    height=360,
-                    show_legend=False,
-                    xaxis_title="Avg. Response Time (Hours)",
-                    yaxis_title="",
-                )
-                st.plotly_chart(fig, width="stretch")
+                plot_barh(by_fac, "Avg_Response_Hours", "faculty_name", "Average Response Time by Faculty", color_col="Answered", fmt="{:.1f}h", xlabel="Avg. Response Time (Hours)", figsize=(7.4, 4.1))
 
     with st.container(border=True):
-        qtrend = (
-            questions.set_index("activity_date")
-            .resample("W")
-            .size()
-            .reset_index(name="Questions")
-        )
-        fig = px.line(qtrend, x="activity_date", y="Questions", markers=True)
-        fig.update_traces(line_color="#2dd4bf", line_width=2.5, marker=dict(size=6, color="#38bdf8"))
-        style_figure(fig, "Weekly Student Questions", height=290, show_legend=False, xaxis_title="Week", yaxis_title="Questions")
-        st.plotly_chart(fig, width="stretch")
+        qtrend = questions.set_index("activity_date").resample("W").size().reset_index(name="Questions")
+        fig, ax = make_fig("Weekly Student Questions", figsize=(12.2, 3.1), xlabel="Week", ylabel="Questions")
+        ax.plot(qtrend["activity_date"], qtrend["Questions"], color=TEAL, linewidth=2.3, marker="o", markersize=5, markerfacecolor=SKY, markeredgecolor=SKY)
+        format_date_axis(ax)
+        render_fig(fig)
 
     section_header("Question & Resolution Log", "Latest 200 student queries and faculty response status.")
     with st.container(border=True):
-        q_table = (
-            questions.sort_values("activity_date", ascending=False)
-            [["activity_date", "student_name", "department", "subject", "post_title", "faculty_name", "question_status", "response_hours"]]
-            .head(200)
-        )
+        q_table = questions.sort_values("activity_date", ascending=False)[["activity_date", "student_name", "department", "subject", "post_title", "faculty_name", "question_status", "response_hours"]].head(200)
         st.dataframe(
             q_table,
             width="stretch",
@@ -1082,122 +638,51 @@ def render_academic(f, is_uploaded):
     col_a, col_b = st.columns(2)
     with col_a:
         with st.container(border=True):
-            sem_df = (
-                students_df.dropna(subset=["semester"])
-                .groupby("semester", as_index=False)
-                .agg(Students=("student_id", "count"), Avg_CGPA=("cgpa", "mean"))
-                .sort_values("semester")
-            )
+            sem_df = students_df.dropna(subset=["semester"]).groupby("semester", as_index=False).agg(Avg_CGPA=("cgpa", "mean")).sort_values("semester")
             sem_df["Sem_Label"] = sem_df["semester"].astype(int).map(lambda s: f"Sem {s}")
-            fig = px.bar(
-                sem_df,
-                x="Sem_Label",
-                y="Avg_CGPA",
-                text="Avg_CGPA",
-                color="Avg_CGPA",
-                color_continuous_scale=TEAL_SCALE,
-                hover_data=["Students"],
-            )
-            fig.update_traces(texttemplate="%{text:.2f}", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-            style_figure(fig, "Average CGPA by Semester", height=350, show_legend=False, xaxis_title="Semester", yaxis_title="Average CGPA")
-            fig.update_yaxes(range=[0, max(10.5, float(sem_df["Avg_CGPA"].max()) + 1.0)] if len(sem_df) else [0, 10])
-            fig.update_coloraxes(showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            ymax = max(10.5, float(sem_df["Avg_CGPA"].max()) + 1.0) if len(sem_df) else 10.0
+            plot_bar(sem_df, "Sem_Label", "Avg_CGPA", "Average CGPA by Semester", fmt="{:.2f}", ylim=(0, ymax), xlabel="Semester", ylabel="Average CGPA")
 
     with col_b:
         with st.container(border=True):
-            fig = px.scatter(
-                students_df,
-                x="attendance_pct",
-                y="cgpa",
-                color="department",
-                opacity=0.78,
-                color_discrete_sequence=PALETTE,
-                hover_data=["student_name", "student_id", "semester"],
-            )
-            style_figure(fig, "Attendance vs. CGPA", height=350, xaxis_title="Attendance (%)", yaxis_title="CGPA")
-            st.plotly_chart(fig, width="stretch")
+            fig, ax = make_fig("Attendance vs. CGPA", figsize=(6.6, 4.0), xlabel="Attendance (%)", ylabel="CGPA", grid_axis="both")
+            for idx, (dept, grp) in enumerate(students_df.groupby("department")):
+                ax.scatter(grp["attendance_pct"], grp["cgpa"], s=24, alpha=0.72, color=PALETTE[idx % len(PALETTE)], edgecolors="none", label=dept)
+            ax.legend(frameon=False, loc="upper left", ncol=3, fontsize=7.8, labelcolor="#cbd5e1")
+            render_fig(fig)
 
     col_c, col_d = st.columns(2)
     with col_c:
         with st.container(border=True):
             perf = students_df.dropna(subset=["attendance_pct"]).copy()
-            perf["attendance_band"] = pd.cut(
-                perf["attendance_pct"],
-                bins=[0, 60, 75, 85, 100],
-                labels=["Below 60%", "60–75%", "75–85%", "Above 85%"],
-                include_lowest=True,
-            )
-            band_df = (
-                perf.groupby("attendance_band", observed=False, as_index=False)
-                .agg(Students=("student_id", "count"), Avg_CGPA=("cgpa", "mean"))
-            )
-            fig = px.bar(
-                band_df,
-                x="attendance_band",
-                y="Students",
-                color="Avg_CGPA",
-                color_continuous_scale=TEAL_SCALE,
-                text="Students",
-                hover_data={"Avg_CGPA": ":.2f"},
-            )
-            fig.update_traces(texttemplate="%{text:,}", textposition="outside", textfont=dict(color="#e2e8f0"), cliponaxis=False)
-            style_figure(fig, "Students by Attendance Band", height=330, show_legend=False, xaxis_title="Attendance Band", yaxis_title="Students")
-            st.plotly_chart(fig, width="stretch")
+            perf["attendance_band"] = pd.cut(perf["attendance_pct"], bins=[0, 60, 75, 85, 100], labels=["Below 60%", "60–75%", "75–85%", "Above 85%"], include_lowest=True)
+            band_df = perf.groupby("attendance_band", observed=False, as_index=False).agg(Students=("student_id", "count"), Avg_CGPA=("cgpa", "mean"))
+            plot_bar(band_df, "attendance_band", "Students", "Students by Attendance Band", color_col="Avg_CGPA", xlabel="Attendance Band", ylabel="Students", figsize=(6.6, 3.8))
 
     with col_d:
         with st.container(border=True):
-            subj_df = (
-                f.groupby("subject", as_index=False)
-                .agg(
-                    Activities=("activity_id", "count"),
-                    Avg_Attendance=("attendance_pct", "mean"),
-                    Students=("student_id", "nunique"),
-                )
-            )
-            fig = px.scatter(
-                subj_df,
-                x="Activities",
-                y="Avg_Attendance",
-                size="Activities",
-                size_max=28,
-                color="Avg_Attendance",
-                color_continuous_scale=TEAL_SCALE,
-                hover_name="subject",
-                hover_data=["Students"],
-            )
-            style_figure(
-                fig,
-                "Subject Activity vs. Attendance",
-                height=330,
-                show_legend=False,
-                xaxis_title="Total Activities",
-                yaxis_title="Average Attendance (%)",
-            )
-            fig.update_coloraxes(showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            subj_df = f.groupby("subject", as_index=False).agg(Activities=("activity_id", "count"), Avg_Attendance=("attendance_pct", "mean"))
+            fig, ax = make_fig("Subject Activity vs. Attendance", figsize=(6.6, 3.8), xlabel="Total Activities", ylabel="Average Attendance (%)", grid_axis="both")
+            max_act = max(float(subj_df["Activities"].max()), 1.0)
+            sizes = 80 + (subj_df["Activities"].values / max_act) * 420
+            ax.scatter(subj_df["Activities"], subj_df["Avg_Attendance"], s=sizes, c=scale_colors(subj_df["Avg_Attendance"].values), alpha=0.85, edgecolors=BG_PAGE, linewidth=1.0)
+            for _, row in subj_df.iterrows():
+                ax.annotate(row["subject"], (row["Activities"], row["Avg_Attendance"]), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=7.3, color="#cbd5e1")
+            render_fig(fig)
 
-    if is_uploaded:
-        st.markdown(
-            "<div class='footnote'>Student-level averages above deduplicate by <code>student_id</code> so highly active posters are not double-counted.</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            "<div class='footnote'>Student-level academic indicators are mapped per student ID and deduplicated across activity records.</div>",
-            unsafe_allow_html=True,
-        )
+    note = (
+        "Student-level averages above deduplicate by <code>student_id</code> so highly active posters are not double-counted."
+        if is_uploaded
+        else "Student-level academic indicators are mapped per student ID and deduplicated across activity records."
+    )
+    st.markdown(f"<div class='footnote'>{note}</div>", unsafe_allow_html=True)
 
 
 def main():
     inject_styles()
-
-    active_file = st.session_state.get("csv_uploader")
-    df, source_label, is_uploaded = load_active_dataset(active_file)
-
+    df, source_label, is_uploaded = load_active_dataset(st.session_state.get("csv_uploader"))
     filtered_df, start_d, end_d = render_sidebar_filters(df)
 
-    # Top University Banner
     st.markdown(
         f"""
         <div class="hero-banner">
@@ -1215,42 +700,18 @@ def main():
         unsafe_allow_html=True,
     )
 
-    # Horizontal Navigation + Visible CSV Upload Action
     nav_col, upload_col = st.columns([5.3, 1.3], vertical_alignment="center")
     with nav_col:
-        page = st.radio(
-            "Navigation",
-            NAV_PAGES,
-            horizontal=True,
-            label_visibility="collapsed",
-            key="active_nav_tab",
-        )
+        page = st.radio("Navigation", NAV_PAGES, horizontal=True, label_visibility="collapsed", key="active_nav_tab")
     with upload_col:
         with st.popover("Upload CSV", width="stretch"):
             st.markdown("**Load Custom Dataset**")
             st.caption("Upload a CSV with the 23 Christite schema columns to update all KPIs and charts.")
-            st.file_uploader(
-                "Choose CSV file",
-                type=["csv"],
-                key="csv_uploader",
-                label_visibility="collapsed",
-            )
-            sample_bytes = df.head(50).to_csv(index=False).encode("utf-8")
-            st.download_button(
-                "Download Sample CSV Schema",
-                data=sample_bytes,
-                file_name="christite_sample_schema.csv",
-                mime="text/csv",
-                width="stretch",
-            )
+            st.file_uploader("Choose CSV file", type=["csv"], key="csv_uploader", label_visibility="collapsed")
+            st.download_button("Download Sample CSV Schema", data=df.head(50).to_csv(index=False).encode("utf-8"), file_name="christite_sample_schema.csv", mime="text/csv", width="stretch")
 
     st.markdown(
-        f"""
-        <div class="context-strip">
-            <span><strong>{page}</strong> — {PAGE_DESCRIPTIONS[page]}</span>
-            <span>Period: <strong>{start_d:%d %b %Y}</strong> to <strong>{end_d:%d %b %Y}</strong></span>
-        </div>
-        """,
+        f"<div class='context-strip'><span><strong>{page}</strong> — {PAGE_DESCRIPTIONS[page]}</span><span>Period: <strong>{start_d:%d %b %Y}</strong> to <strong>{end_d:%d %b %Y}</strong></span></div>",
         unsafe_allow_html=True,
     )
 
@@ -1271,23 +732,11 @@ def main():
         st.markdown("---")
         exp_left, exp_right = st.columns([3.5, 1.2], vertical_alignment="center")
         with exp_left:
-            st.markdown(
-                f"**Export Filtered Records** — Download all **{len(filtered_df):,}** matching activity records as CSV."
-            )
+            st.markdown(f"**Export Filtered Records** — Download all **{len(filtered_df):,}** matching activity records as CSV.")
         with exp_right:
-            csv_bytes = filtered_df.to_csv(index=False).encode("utf-8")
-            st.download_button(
-                "Download Filtered CSV",
-                data=csv_bytes,
-                file_name="christite_filtered_data.csv",
-                mime="text/csv",
-                width="stretch",
-            )
+            st.download_button("Download Filtered CSV", data=filtered_df.to_csv(index=False).encode("utf-8"), file_name="christite_filtered_data.csv", mime="text/csv", width="stretch")
 
-    st.markdown(
-        "<div class='footnote'>Christite — Smart University Community, Academic Collaboration &amp; Faculty Interaction Platform</div>",
-        unsafe_allow_html=True,
-    )
+    st.markdown("<div class='footnote'>Christite — Smart University Community, Academic Collaboration &amp; Faculty Interaction Platform</div>", unsafe_allow_html=True)
 
 
 if __name__ == "__main__":
